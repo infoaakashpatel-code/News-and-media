@@ -22,7 +22,9 @@ SAMPLES = {
 @st.cache_resource(show_spinner="Loading models (first run takes a few minutes)...")
 def load_models():
     # Smaller models are used so the app fits in the limited memory of free hosting
-    name = "sshleifer/distilbart-cnn-6-6"
+    # Both models ship "safetensors" weights, which the newest torch can load safely.
+    # (The old distilbart models only have legacy .bin files and crash with UnpicklingError.)
+    name = "google/flan-t5-small"
     tokenizer = AutoTokenizer.from_pretrained(name)
     summ_model = AutoModelForSeq2SeqLM.from_pretrained(name)
     classifier = pipeline("zero-shot-classification",
@@ -31,8 +33,10 @@ def load_models():
 
 
 def make_summary(report, tokenizer, summ_model):
-    inputs = tokenizer(report, return_tensors="pt", truncation=True, max_length=1024)
-    output = summ_model.generate(**inputs, max_new_tokens=90, min_new_tokens=30, num_beams=4)
+    prompt = "Summarize in 2 or 3 sentences: " + report
+    inputs = tokenizer(prompt, return_tensors="pt", truncation=True, max_length=512)
+    output = summ_model.generate(**inputs, max_new_tokens=90, min_new_tokens=25, num_beams=4,
+                                 no_repeat_ngram_size=3)
     return tokenizer.decode(output[0], skip_special_tokens=True).strip()
 
 
@@ -68,4 +72,3 @@ if st.button("Summarise and tag"):
         st.write(f"**{topic}** (confidence {confidence:.0%})")
         st.progress(float(confidence))
         st.warning("Check facts before publishing.")
-  
